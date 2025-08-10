@@ -1,0 +1,581 @@
+# PL/SQL Job-Ready Training & Interview Prep
+**Tailored for Pratik Barhate**
+
+---
+
+## Table of Contents
+1. [Section 1 – PL/SQL Foundations](#section-1--plsql-foundations)  
+2. [Section 2 – PL/SQL for API-Driven Applications](#section-2--plsql-for-api-driven-applications)  
+3. [Section 3 – Advanced PL/SQL for Performance](#section-3--advanced-plsql-for-performance)  
+4. [Section 4 – Data Privacy & Masking in PL/SQL](#section-4--data-privacy--masking-in-plsql)  
+5. [Section 5 – Interview Prep & Mock Questions](#section-5--interview-prep--mock-questions)  
+6. [Section 6 – Quizzes & Practice Challenges](#section-6--quizzes--practice-challenges)  
+
+---
+
+## Section 1 – PL/SQL Foundations
+
+### 1. What is PL/SQL and Why It’s Used
+PL/SQL (Procedural Language/SQL) is Oracle’s procedural extension of SQL, allowing variables, loops, conditions, and error handling in database operations.
+
+**Resume Tie-In:**  
+At 42DS and Infosys, you wrote optimized SQL queries for massive datasets. PL/SQL lets you move that processing into Oracle for even greater efficiency.
+
+**Example:**
+```sql
+BEGIN
+  DBMS_OUTPUT.PUT_LINE('Hello, Pratik! Welcome to PL/SQL');
+END;
+```
+
+---
+
+### 2. Block Structure
+```sql
+DECLARE
+  v_total_customers NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_total_customers FROM customers;
+  DBMS_OUTPUT.PUT_LINE('Total customers: ' || v_total_customers);
+EXCEPTION
+  WHEN OTHERS THEN
+    DBMS_OUTPUT.PUT_LINE('Error: ' || SQLERRM);
+END;
+```
+**Tip:** A PL/SQL block has three sections: DECLARE, BEGIN, EXCEPTION.
+
+---
+
+### 3. Variables & Constants
+```sql
+DECLARE
+  v_emp_name employees.name%TYPE;
+BEGIN
+  SELECT name INTO v_emp_name
+  FROM employees
+  WHERE emp_id = 101;
+  DBMS_OUTPUT.PUT_LINE('Employee: ' || v_emp_name);
+END;
+```
+**Key Point:** `%TYPE` matches a variable’s type to a column automatically.
+
+---
+
+### 4. Control Statements
+```sql
+DECLARE
+  v_salary NUMBER := 60000;
+BEGIN
+  IF v_salary > 50000 THEN
+    DBMS_OUTPUT.PUT_LINE('High salary');
+  ELSE
+    DBMS_OUTPUT.PUT_LINE('Standard salary');
+  END IF;
+END;
+```
+
+---
+
+### 5. Cursors
+```sql
+DECLARE
+  CURSOR c_emp IS
+    SELECT emp_id, name FROM employees WHERE dept_id = 10;
+BEGIN
+  FOR rec IN c_emp LOOP
+    DBMS_OUTPUT.PUT_LINE(rec.emp_id || ' - ' || rec.name);
+  END LOOP;
+END;
+```
+
+---
+
+## Section 2 – PL/SQL for API-Driven Applications
+
+### 1. Stored Procedures
+```sql
+CREATE OR REPLACE PROCEDURE update_salary (
+  p_emp_id IN NUMBER,
+  p_percentage IN NUMBER
+) AS
+BEGIN
+  UPDATE employees
+  SET salary = salary + (salary * p_percentage / 100)
+  WHERE emp_id = p_emp_id;
+END;
+```
+
+**Java Call Example:**
+```java
+CallableStatement stmt = conn.prepareCall("{call update_salary(?, ?)}");
+stmt.setInt(1, 101);
+stmt.setDouble(2, 10);
+stmt.execute();
+```
+
+---
+
+### 2. Functions
+```sql
+CREATE OR REPLACE FUNCTION get_annual_salary (
+  p_emp_id IN NUMBER
+) RETURN NUMBER AS
+  v_salary NUMBER;
+BEGIN
+  SELECT salary * 12 INTO v_salary
+  FROM employees
+  WHERE emp_id = p_emp_id;
+  RETURN v_salary;
+END;
+```
+
+---
+
+### 3. Packages
+```sql
+CREATE OR REPLACE PACKAGE payroll_pkg AS
+  PROCEDURE update_salary(p_emp_id IN NUMBER, p_percentage IN NUMBER);
+  FUNCTION get_annual_salary(p_emp_id IN NUMBER) RETURN NUMBER;
+END payroll_pkg;
+```
+
+---
+
+### 4. Exception Handling
+```sql
+CREATE OR REPLACE PROCEDURE safe_update_salary (
+  p_emp_id IN NUMBER,
+  p_percentage IN NUMBER
+) AS
+BEGIN
+  UPDATE employees
+  SET salary = salary + (salary * p_percentage / 100)
+  WHERE emp_id = p_emp_id;
+
+  IF SQL%ROWCOUNT = 0 THEN
+    RAISE_APPLICATION_ERROR(-20001, 'Employee not found');
+  END IF;
+EXCEPTION
+  WHEN OTHERS THEN
+    DBMS_OUTPUT.PUT_LINE('Error: ' || SQLERRM);
+END;
+```
+
+---
+
+## Section 3 – Advanced PL/SQL for Performance
+
+### 1. BULK COLLECT
+```sql
+DECLARE
+  TYPE t_emp_ids IS TABLE OF employees.emp_id%TYPE;
+  l_emp_ids t_emp_ids;
+BEGIN
+  SELECT emp_id BULK COLLECT INTO l_emp_ids
+  FROM employees
+  WHERE status = 'INACTIVE';
+END;
+```
+
+---
+
+### 2. FORALL
+```sql
+FORALL i IN 1..l_emp_ids.COUNT
+  UPDATE employees
+  SET status = 'ACTIVE'
+  WHERE emp_id = l_emp_ids(i);
+```
+
+---
+
+### 3. BULK COLLECT with LIMIT
+```sql
+LOOP
+  SELECT emp_id BULK COLLECT INTO l_emp_ids
+  FROM employees
+  WHERE status = 'INACTIVE'
+  AND ROWNUM <= 10000;
+
+  EXIT WHEN l_emp_ids.COUNT = 0;
+
+  FORALL i IN 1..l_emp_ids.COUNT
+    UPDATE employees SET status = 'ACTIVE'
+    WHERE emp_id = l_emp_ids(i);
+
+  COMMIT;
+END LOOP;
+```
+
+---
+
+### 4. Dynamic SQL
+```sql
+EXECUTE IMMEDIATE 'UPDATE employees SET status = ''ACTIVE'' WHERE status = ''INACTIVE''';
+```
+
+---
+
+### 5. DBMS_SCHEDULER
+```sql
+BEGIN
+  DBMS_SCHEDULER.create_job (
+    job_name        => 'nightly_payroll_update',
+    job_type        => 'PLSQL_BLOCK',
+    job_action      => 'BEGIN payroll_pkg.update_all_salaries; END;',
+    start_date      => SYSTIMESTAMP,
+    repeat_interval => 'FREQ=DAILY;BYHOUR=2',
+    enabled         => TRUE
+  );
+END;
+```
+
+---
+
+## Section 4 – Data Privacy & Masking in PL/SQL
+
+### 1. Email Masking
+```sql
+CREATE OR REPLACE FUNCTION mask_email(p_email VARCHAR2)
+RETURN VARCHAR2 IS
+BEGIN
+  RETURN REGEXP_REPLACE(p_email, '(^.).*(@.*$)', '\1*****\2');
+END;
+```
+
+---
+
+### 2. Phone Masking
+```sql
+CREATE OR REPLACE FUNCTION mask_phone(p_phone VARCHAR2)
+RETURN VARCHAR2 IS
+BEGIN
+  RETURN REGEXP_REPLACE(p_phone, '(\d{3})\d{4}(\d{3})', '\1****\2');
+END;
+```
+
+---
+
+### 3. Dynamic Masking
+```sql
+FOR rec IN (
+  SELECT table_name, column_name
+  FROM all_tab_columns
+  WHERE column_name LIKE '%EMAIL%'
+) LOOP
+  EXECUTE IMMEDIATE 'UPDATE ' || rec.table_name ||
+                    ' SET ' || rec.column_name ||
+                    ' = mask_email(' || rec.column_name || ')';
+END LOOP;
+```
+
+---
+
+## Section 5 – Interview Prep & Mock Questions (With Model Answers)
+
+### Core PL/SQL
+1. **Difference between SQL & PL/SQL**  
+   *Answer:* SQL is a query language used to retrieve and manipulate data, while PL/SQL is a procedural language that adds programming constructs like loops, variables, and conditions. For example, in my work at 42DS, I used SQL for data retrieval but PL/SQL for bulk masking logic applied across hundreds of tables.
+
+2. **Parts of a block**  
+   *Answer:* DECLARE (variables/constants), BEGIN (logic execution), EXCEPTION (error handling). I use this to structure data processing routines like payroll adjustments or compliance masking.
+
+3. **Function vs Procedure**  
+   *Answer:* Functions return a value and can be used in SQL queries; procedures perform actions and can return multiple OUT values but not directly in SQL SELECT. I use functions for calculations like annual salary and procedures for multi-step updates.
+
+4. **Packages**  
+   *Answer:* Packages group related procedures, functions, and variables. They improve performance (loaded once into memory) and keep code modular. For example, I put all payroll-related operations into a single package.
+
+5. **Exception handling**  
+   *Answer:* I handle exceptions using predefined (`NO_DATA_FOUND`, `TOO_MANY_ROWS`) or custom errors with `RAISE_APPLICATION_ERROR` for meaningful messages that APIs can consume.
+
+---
+
+### Performance & Optimization
+6. **BULK COLLECT**  
+   *Answer:* Fetches multiple rows into a collection in one context switch, reducing overhead. I’ve used this to fetch large datasets in TDM systems before processing them in batches.
+
+7. **FORALL**  
+   *Answer:* Executes the same DML for multiple elements of a collection in a single context switch. Ideal for batch updates/inserts.
+
+8. **LIMIT in BULK COLLECT**  
+   *Answer:* Controls how many rows are fetched at a time, preventing memory overload when processing millions of rows.
+
+9. **Optimization techniques**  
+   *Answer:* Bulk operations, bind variables, filtering in SQL not PL/SQL, minimizing function calls inside loops, avoiding frequent commits.
+
+---
+
+### API Integration
+10. **Calling PL/SQL from Java**  
+    *Answer:* Use JDBC CallableStatement, set IN params, register OUT params, execute, and retrieve results.
+
+11. **Why implement DB logic**  
+    *Answer:* For data-heavy processing, running logic close to the data avoids network overhead. Example: calculating payroll adjustments for millions of employees is faster in PL/SQL than in Java.
+
+12. **Error handling for APIs**  
+    *Answer:* Use `RAISE_APPLICATION_ERROR` to throw controlled errors that the API can translate into user-friendly responses.
+
+---
+
+### Scenario-Based
+13. **Batch update inactive customers**  
+    *Answer:* BULK COLLECT with LIMIT to fetch 10,000 rows at a time, then FORALL to update, committing after each batch.
+
+14. **Dynamic masking for 50 tables**  
+    *Answer:* Query Oracle metadata (`ALL_TAB_COLUMNS`) to identify PII columns, loop dynamically with EXECUTE IMMEDIATE to apply masking functions.
+
+15. **Payroll integration**  
+    *Answer:* Create a package with a calculation function and update procedure, then have the API call the procedure, passing parameters and receiving OUT values.
+
+---
+
+## Section 6 – Quizzes & Practice Challenges (With Answers)
+
+### Basics
+1. **Sections of PL/SQL block?**  
+   *Answer:* DECLARE, BEGIN, EXCEPTION.  
+
+2. **Purpose of `%TYPE`?**  
+   *Answer:* Matches a variable’s datatype to a column’s datatype.  
+
+3. **Can functions return multiple values?**  
+   *Answer:* Not directly; they return one value but can return records/collections. Use procedures with OUT params for multiple values.  
+
+4. **Implicit vs explicit cursors?**  
+   *Answer:* Implicit for single-row queries; explicit for multi-row queries.  
+
+5. **Write block to count employees.**  
+```sql
+DECLARE
+  v_count NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_count FROM employees;
+  DBMS_OUTPUT.PUT_LINE('Total employees: ' || v_count);
+END;
+```
+
+---
+
+### Intermediate
+6. **Procedure `give_raise`**  
+```sql
+CREATE OR REPLACE PROCEDURE give_raise (
+  p_emp_id IN NUMBER
+) AS
+BEGIN
+  UPDATE employees
+  SET salary = salary * 1.05
+  WHERE emp_id = p_emp_id;
+END;
+```
+
+7. **BULK COLLECT vs FORALL**  
+   *Answer:* BULK COLLECT is for fetching rows; FORALL is for applying DML to rows in a collection.  
+
+8. **How to limit BULK COLLECT**  
+   *Answer:* Use `FETCH ... BULK COLLECT INTO ... LIMIT n;`.  
+
+9. **When to use EXECUTE IMMEDIATE**  
+   *Answer:* When SQL needs to be dynamic (table or column names vary at runtime).  
+
+10. **Advantages of packages**  
+    *Answer:* Modularity, reusability, performance (loaded once), logical grouping.
+
+---
+
+### Advanced
+11. **Mask all phone numbers**  
+```sql
+UPDATE customers
+SET phone = REGEXP_REPLACE(phone, '(\d{3})\d{4}(\d{3})', '\1****\2');
+```
+
+12. **Schedule job every Sunday 2 AM**  
+```sql
+BEGIN
+  DBMS_SCHEDULER.create_job (
+    job_name        => 'weekly_job',
+    job_type        => 'PLSQL_BLOCK',
+    job_action      => 'BEGIN my_proc; END;',
+    repeat_interval => 'FREQ=WEEKLY;BYDAY=SUN;BYHOUR=2',
+    enabled         => TRUE
+  );
+END;
+```
+
+13. **Update 50M rows efficiently**  
+    *Answer:* Use BULK COLLECT + FORALL with LIMIT, commit after each batch, avoid row-by-row processing.  
+
+14. **API integration with IN/OUT**  
+    *Answer:* Use CallableStatement, set IN params, register OUT params, call procedure, read OUT values.  
+
+15. **Compliance in masking**  
+    *Answer:* Use irreversible transformations, align with GDPR/CCPA, validate with compliance team.
+
+---
+
+### Practice Challenges (With Hints, Answers, and Resume Tie-Ins)
+
+---
+
+#### **Challenge 1 – Payroll Package**
+**Task:**  
+1. Create a function `get_annual_salary(emp_id)` that returns the employee’s annual salary.  
+2. Create a procedure `update_salary(emp_id, percentage)` that increases salary by a given percentage.  
+
+**Hint:**  
+- Use `%TYPE` to match variable types to table columns.  
+- Use `UPDATE` with `WHERE emp_id = p_emp_id`.  
+
+**Solution:**
+```sql
+CREATE OR REPLACE PACKAGE payroll_pkg AS
+  FUNCTION get_annual_salary(p_emp_id IN NUMBER) RETURN NUMBER;
+  PROCEDURE update_salary(p_emp_id IN NUMBER, p_percentage IN NUMBER);
+END payroll_pkg;
+/
+
+CREATE OR REPLACE PACKAGE BODY payroll_pkg AS
+
+  FUNCTION get_annual_salary(p_emp_id IN NUMBER) RETURN NUMBER IS
+    v_salary employees.salary%TYPE;
+  BEGIN
+    SELECT salary * 12 INTO v_salary
+    FROM employees
+    WHERE emp_id = p_emp_id;
+    RETURN v_salary;
+  END get_annual_salary;
+
+  PROCEDURE update_salary(p_emp_id IN NUMBER, p_percentage IN NUMBER) IS
+  BEGIN
+    UPDATE employees
+    SET salary = salary + (salary * p_percentage / 100)
+    WHERE emp_id = p_emp_id;
+  END update_salary;
+
+END payroll_pkg;
+/
+```
+**Resume Tie-In:**  
+This mimics real-world payroll logic similar to your **post-bill processing** and **payroll adjustments** experience — ideal for showing API + DB integration skills.
+
+---
+
+#### **Challenge 2 – Batch Update with BULK COLLECT & FORALL**
+**Task:**  
+Write a procedure `activate_inactive_customers` that:  
+- Fetches inactive customer IDs in batches of 10,000  
+- Updates their status to ACTIVE  
+- Commits after each batch  
+
+**Hint:**  
+- Use `BULK COLLECT INTO` with `LIMIT`.  
+- Use `FORALL` for updates.
+
+**Solution:**
+```sql
+CREATE OR REPLACE PROCEDURE activate_inactive_customers IS
+  TYPE t_customer_ids IS TABLE OF customers.customer_id%TYPE;
+  l_customer_ids t_customer_ids;
+BEGIN
+  LOOP
+    SELECT customer_id BULK COLLECT INTO l_customer_ids
+    FROM customers
+    WHERE status = 'INACTIVE'
+    FETCH FIRST 10000 ROWS ONLY;
+
+    EXIT WHEN l_customer_ids.COUNT = 0;
+
+    FORALL i IN 1..l_customer_ids.COUNT
+      UPDATE customers
+      SET status = 'ACTIVE'
+      WHERE customer_id = l_customer_ids(i);
+
+    COMMIT;
+  END LOOP;
+END;
+/
+```
+**Resume Tie-In:**  
+Bulk data updates like this directly connect to your **42DS TDM optimizations** and **Verizon batch processing** experience.
+
+---
+
+#### **Challenge 3 – Dynamic Masking**
+**Task:**  
+Create a generic procedure `mask_all_emails` that:  
+- Finds all columns in the database containing “EMAIL” in their name  
+- Applies a `mask_email` function to each column  
+
+**Hint:**  
+- Query `ALL_TAB_COLUMNS` for metadata.  
+- Use `EXECUTE IMMEDIATE` for dynamic SQL.
+
+**Solution:**
+```sql
+CREATE OR REPLACE FUNCTION mask_email(p_email VARCHAR2)
+RETURN VARCHAR2 IS
+BEGIN
+  RETURN REGEXP_REPLACE(p_email, '(^.).*(@.*$)', '\1*****\2');
+END;
+/
+
+CREATE OR REPLACE PROCEDURE mask_all_emails IS
+BEGIN
+  FOR rec IN (
+    SELECT table_name, column_name
+    FROM all_tab_columns
+    WHERE column_name LIKE '%EMAIL%'
+      AND owner = 'HR' -- replace with schema
+  ) LOOP
+    EXECUTE IMMEDIATE 'UPDATE ' || rec.table_name ||
+                      ' SET ' || rec.column_name ||
+                      ' = mask_email(' || rec.column_name || ')';
+  END LOOP;
+END;
+/
+```
+**Resume Tie-In:**  
+This is exactly the **custom dynamic masking** you implemented for 42DS’s PII fields across 650+ source tables.
+
+---
+
+#### **Challenge 4 – API-Friendly Procedure with IN/OUT Parameters**
+**Task:**  
+Write a PL/SQL procedure `update_payroll_and_return_status` with:  
+- IN parameters: `emp_id`, `raise_percentage`  
+- OUT parameters: `new_salary`, `status_message`  
+- Returns a success message or error  
+
+**Hint:**  
+- Use `OUT` parameters in the procedure signature.  
+- Use `SQL%ROWCOUNT` to check if the update affected rows.
+
+**Solution:**
+```sql
+CREATE OR REPLACE PROCEDURE update_payroll_and_return_status (
+  p_emp_id         IN  NUMBER,
+  p_percentage     IN  NUMBER,
+  p_new_salary     OUT NUMBER,
+  p_status_message OUT VARCHAR2
+) AS
+BEGIN
+  UPDATE employees
+  SET salary = salary + (salary * p_percentage / 100)
+  WHERE emp_id = p_emp_id
+  RETURNING salary INTO p_new_salary;
+
+  IF SQL%ROWCOUNT = 0 THEN
+    p_status_message := 'No employee found with the given ID';
+  ELSE
+    p_status_message := 'Salary updated successfully';
+  END IF;
+EXCEPTION
+  WHEN OTHERS THEN
+    p_status_message := 'Error: ' || SQLERRM;
+END;
+/
+```
+**Resume Tie-In:**  
+This is perfect for **Spring Boot API integration**, matching the job’s requirement for **backend-heavy API + PL/SQL + Azure** development.
